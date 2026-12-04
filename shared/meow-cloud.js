@@ -9,6 +9,11 @@
 // method：signOut、setProfile、loadSave、writeSave、submit、board、myRanks
 //
 // 網址加 ?emu=1 時改連本機 Firebase 模擬器（只給測試用）。
+//
+// 各遊戲自己的暱稱、頭像：頁面在載入本檔前設 window.meowProfileGame = 'travel'，
+// 暱稱、頭像就改存在 players/{uid}/saves/{game}_profile（data 是 JSON 字串 {name, avatar}），
+// 不再讀寫共用的 players/{uid}，兩款遊戲各選各的，互不覆蓋。沒設的頁面（喵咪電力公司）照舊用 players/{uid}。
+// 舊資料相容：遊戲自己的那份還不存在時，先沿用共用的 players/{uid}，並複製一份成遊戲自己的。
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-app.js';
 import {
   getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged,
@@ -60,16 +65,48 @@ function taipeiDay(offsetDays = 0) {
 // 讀玩家資料（暱稱、頭像）。網路還沒好時（Android Chrome 從背景切回、分頁被重新載入）
 // getDoc 會丟「client is offline／unavailable」，這時要重試，絕對不能當成「沒有資料」，
 // 否則遊戲會以為是第一次登入，送出隨機暱稱把雲端原本的暱稱、頭像蓋掉。
-let profileUid = '';
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const PROFILE_GAME = typeof window.meowProfileGame === 'string' && /^[a-z]{2,16}$/.test(window.meowProfileGame)
+  ? window.meowProfileGame : '';
+const gameProfileRef = (uid) => doc(db, 'players', uid, 'saves', PROFILE_GAME + '_profile');
+
+function parseGameProfile(snap) {
+  if (!snap.exists()) return null;
+  try {
+    const d = JSON.parse(snap.data().data);
+    if (d && typeof d.name === 'string' && d.name.length >= 1) return { name: d.name.slice(0, 16), avatar: (d.avatar | 0) };
+  } catch (e) { /* 壞掉的當作沒有，改用共用的 */ }
+  return null;
+}
+
+async function writeGameProfile(uid, name, avatar) {
+  await setDoc(gameProfileRef(uid), {
+    data: JSON.stringify({ name, avatar }), cleared: 0, device: '', saveVersion: 1, at: serverTimestamp(),
+  });
+}
+
+// 讀一次（不重試）：回傳 {name, avatar} 或 null（雲端真的沒有）；連不上會丟錯
+async function readProfileOnce(uid) {
+  if (!PROFILE_GAME) {
+    const snap = await getDoc(doc(db, 'players', uid));
+    return snap.exists() ? snap.data() : null;
+  }
+  const [gs, ps] = await Promise.all([getDoc(gameProfileRef(uid)), getDoc(doc(db, 'players', uid))]);
+  const own = parseGameProfile(gs);
+  if (own) return own;
+  if (!ps.exists()) return null;
+  // 舊玩家：沿用共用的暱稱、頭像，並複製成這款遊戲自己的（之後另一款改名就不會跟著變）
+  const shared = { name: String(ps.data().name || '').slice(0, 16), avatar: ps.data().avatar | 0 };
+  if (!shared.name) return null;
+  try { await writeGameProfile(uid, shared.name, shared.avatar); } catch (e) { console.warn('copy profile', e); }
+  return shared;
+}
 
 async function loadProfile(uid, tries = 4) {
   let err = null;
   for (let i = 0; i < tries; i++) {
     if (i > 0) await sleep(600 * 2 ** (i - 1));   // 0.6、1.2、2.4 秒
     try {
-      const snap = await getDoc(doc(db, 'players', uid));
-      profile = snap.exists() ? snap.data() : null;
+      profile = await readProfileOnce(uid);
       profileUid = uid;
       return;
     } catch (e) {
@@ -168,14 +205,18 @@ const methods = {
     if (!profile) {
       // 遊戲以為是第一次登入（要建立隨機暱稱）：寫入前再跟伺服器確認一次。
       // 雲端其實已經有暱稱就不寫，改用雲端那份（狀態一變，遊戲就會拿到正確的暱稱、頭像）。
-      const snap = await getDoc(doc(db, 'players', uid));
-      if (snap.exists()) {
-        profile = snap.data();
+      const existing = await readProfileOnce(uid);
+      if (existing) {
+        profile = existing;
         throw new Error('profile-exists');
       }
       data.createdAt = serverTimestamp();
     }
-    await setDoc(doc(db, 'players', uid), data, { merge: true });
+    if (PROFILE_GAME) {
+      await writeGameProfile(uid, data.name, data.avatar);
+    } else {
+      await setDoc(doc(db, 'players', uid), data, { merge: true });
+    }
     profile = { ...(profile || {}), name: data.name, avatar: data.avatar };
     if (gameId) await refreshBoardNames(gameId, uid, data.name, data.avatar);
     return publicUser();
@@ -245,7 +286,7 @@ const methods = {
       if (!old.exists()) {
         await setDoc(ref, {
           ...base, ms: Math.max(3000, Math.min(speed.ms | 0, 86400000)),
-          hints: Math.min(speed.hints | 0, 99), level: String(speed.level || ''),
+          hints: Math.min(speed.hints | 0, 99), level: String(speed.level || '').slice(0, 80),
         });
         out.speed = true;
       } else {
@@ -271,14 +312,14 @@ const methods = {
     snap.forEach((d) => {
       const v = d.data()[field];
       if (v !== prev) { rank = top.length + 1; prev = v; }
-      top.push({ uid: d.id, name: d.data().name, avatar: d.data().avatar, value: v, rank });
+      top.push({ uid: d.id, name: d.data().name, avatar: d.data().avatar, value: v, rank, extra: String(d.data().level || '') });
     });
     let mine = null;
     const uid = auth.currentUser && auth.currentUser.uid;
     if (uid) {
       const hit = top.find((r) => r.uid === uid);
       if (hit) {
-        mine = { rank: hit.rank, value: hit.value };
+        mine = { rank: hit.rank, value: hit.value, extra: hit.extra };
       } else {
         const ms = await getDoc(kind === 'progress'
           ? doc(db, 'boards', gameId, 'progress', uid)
@@ -286,7 +327,7 @@ const methods = {
         if (ms.exists()) {
           const v = ms.data()[field];
           const better = await getCountFromServer(query(col, where(field, dir === 'asc' ? '<' : '>', v)));
-          mine = { rank: better.data().count + 1, value: v };
+          mine = { rank: better.data().count + 1, value: v, extra: String(ms.data().level || '') };
         }
       }
     }
