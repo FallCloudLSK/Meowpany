@@ -65,6 +65,9 @@ function taipeiDay(offsetDays = 0) {
 // 讀玩家資料（暱稱、頭像）。網路還沒好時（Android Chrome 從背景切回、分頁被重新載入）
 // getDoc 會丟「client is offline／unavailable」，這時要重試，絕對不能當成「沒有資料」，
 // 否則遊戲會以為是第一次登入，送出隨機暱稱把雲端原本的暱稱、頭像蓋掉。
+let profileUid = '';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
 const PROFILE_GAME = typeof window.meowProfileGame === 'string' && /^[a-z]{2,16}$/.test(window.meowProfileGame)
   ? window.meowProfileGame : '';
 const gameProfileRef = (uid) => doc(db, 'players', uid, 'saves', PROFILE_GAME + '_profile');
