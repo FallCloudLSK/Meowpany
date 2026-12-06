@@ -4,7 +4,7 @@
 // Incrementing CACHE_VERSION will kick off the install event and force
 // previously cached resources to be updated from the network.
 /** @type {string} */
-const CACHE_VERSION = '1795335434|2513498';
+const CACHE_VERSION = '1796560846|8031004';
 /** @type {string} */
 const CACHE_PREFIX = '喵咪電力公司-sw-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
