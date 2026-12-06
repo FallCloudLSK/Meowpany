@@ -348,15 +348,36 @@ const methods = {
   },
 
   // 明信片（喵咪旅行社）：boards/{gameId}/postcards/{uid}_{trip}，同一趟再寄一次會蓋掉舊的。回傳編號
-  async postPostcard({ gameId, trip, place, img, phrase, cleared }) {
+  async postPostcard({ gameId, trip, place, img, phrase, cleared, photo }) {
     const p = me();
     const id = `${p.uid}_${trip}`;
-    await setDoc(doc(db, 'boards', gameId, 'postcards', id), {
+    const ref = doc(db, 'boards', gameId, 'postcards', id);
+    const d = {
       uid: p.uid, name: p.name, avatar: p.avatar, trip: String(trip), place: String(place).slice(0, 20),
       img: String(img).slice(0, 40), phrase: String(phrase || '').slice(0, 40),
       cleared: Math.max(0, Math.min(cleared | 0, 2000)), at: serverTimestamp(),
-    });
+    };
+    if (photo) d.photo = String(photo).slice(0, 2000);
+    try {
+      await setDoc(ref, d);
+    } catch (e) {
+      // 資料庫規則還沒更新（不認得 photo 欄位）：先寄不帶照片的
+      if (!d.photo || !String((e && e.code) || e).includes('permission')) throw e;
+      delete d.photo;
+      await setDoc(ref, d);
+    }
     return id;
+  },
+
+  // 重拍明信片：已經在動態牆上的那張換成新照片（寄出時間不變）；沒寄過就不做事
+  async updatePostcardPhoto({ gameId, trip, photo }) {
+    const p = me();
+    const ref = doc(db, 'boards', gameId, 'postcards', `${p.uid}_${trip}`);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) return false;
+    const old = snap.data();
+    await setDoc(ref, { ...old, name: p.name, avatar: p.avatar, photo: String(photo || '').slice(0, 2000) });
+    return true;
   },
 
   // 讀一張明信片（不用登入）；cleared 換成寄件人目前的完成數

@@ -47,6 +47,14 @@ await chk('postcard long phrase', setDoc(doc(a,'boards/travel/postcards/alice_1-
 await chk('postcard extra', setDoc(doc(a,'boards/travel/postcards/alice_1-5'), {...pc, trip:'1-5', hack:1}), false);
 await chk('postcard bad game', setDoc(doc(a,'boards/xxx/postcards/alice_1-3'), pc), false);
 await chk('postcard client time', setDoc(doc(a,'boards/travel/postcards/alice_2-1'), {...pc, trip:'2-1', at:Timestamp.now()}), false);
+await chk('postcard with photo', setDoc(doc(a,'boards/travel/postcards/alice_2-2'), {...pc, trip:'2-2', photo:'eJyrVkrOzytJzSvRLy1OLVKyUlAqzcsrUcpLzU1VsjLQUSjISS1JzVMyVLKqBgCsYwm1'}), true);
+await chk('postcard photo too long', setDoc(doc(a,'boards/travel/postcards/alice_2-3'), {...pc, trip:'2-3', photo:'x'.repeat(2001)}), false);
+await chk('postcard photo not string', setDoc(doc(a,'boards/travel/postcards/alice_2-4'), {...pc, trip:'2-4', photo:5}), false);
+const old22 = (await getDoc(doc(a,'boards/travel/postcards/alice_2-2'))).data();
+await chk('postcard reshoot keeps time', setDoc(doc(a,'boards/travel/postcards/alice_2-2'), {...old22, photo:'新照片'}), true);
+await chk('postcard reshoot other', setDoc(doc(b,'boards/travel/postcards/alice_2-2'), {...old22, photo:'壞人'}), false);
+await chk('postcard reshoot fake time', setDoc(doc(a,'boards/travel/postcards/alice_2-2'), {...old22, photo:'y', at:Timestamp.fromMillis(1)}), false);
+await chk('postcard new keeps no time', setDoc(doc(a,'boards/travel/postcards/alice_2-5'), {...old22, trip:'2-5'}), false);
 console.log(R.join('\n'));
 if (R.some(r => r.startsWith('FAIL'))) process.exitCode = 1;
 await env.cleanup();

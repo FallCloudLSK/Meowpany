@@ -70,7 +70,9 @@ service cloud.firestore {
           && request.resource.data.data is string
           && request.resource.data.data.size() < 800000
           && request.resource.data.cleared is int
-          && request.resource.data.at == request.time;
+          // 寄出時間：寄出（或再寄一次）用伺服器時間；只換照片時可以保留原本的時間，動態牆的順序不變
+          && (request.resource.data.at == request.time
+            || (resource != null && request.resource.data.at == resource.data.at));
       }
     }
 
@@ -84,7 +86,9 @@ service cloud.firestore {
           && request.resource.data.cleared is int
           && request.resource.data.cleared >= 0
           && request.resource.data.cleared <= 2000
-          && request.resource.data.at == request.time;
+          // 寄出時間：寄出（或再寄一次）用伺服器時間；只換照片時可以保留原本的時間，動態牆的順序不變
+          && (request.resource.data.at == request.time
+            || (resource != null && request.resource.data.at == resource.data.at));
         allow update: if isMe(uid)
           && request.resource.data.keys().hasOnly(['name', 'avatar', 'cleared', 'at'])
           && nameOk(request.resource.data)
@@ -101,7 +105,9 @@ service cloud.firestore {
         allow create, update: if gameOk(gameId)
           && isMe(request.resource.data.uid)
           && (resource == null || resource.data.uid == request.auth.uid)
-          && request.resource.data.keys().hasOnly(['uid', 'name', 'avatar', 'trip', 'place', 'img', 'phrase', 'cleared', 'at'])
+          && request.resource.data.keys().hasOnly(['uid', 'name', 'avatar', 'trip', 'place', 'img', 'phrase', 'cleared', 'at', 'photo'])
+          // photo：玩家拍的照片＋紀念戳（遊戲的明信片網址碼），重拍時更新；沒有也可以
+          && (!('photo' in request.resource.data) || (request.resource.data.photo is string && request.resource.data.photo.size() <= 2000))
           && nameOk(request.resource.data)
           && request.resource.data.trip is string
           && request.resource.data.trip.matches('[1-9]-[1-9]')
@@ -111,7 +117,9 @@ service cloud.firestore {
           && request.resource.data.phrase is string && request.resource.data.phrase.size() <= 40
           && request.resource.data.cleared is int
           && request.resource.data.cleared >= 0 && request.resource.data.cleared <= 2000
-          && request.resource.data.at == request.time;
+          // 寄出時間：寄出（或再寄一次）用伺服器時間；只換照片時可以保留原本的時間，動態牆的順序不變
+          && (request.resource.data.at == request.time
+            || (resource != null && request.resource.data.at == resource.data.at));
         allow delete: if (signedIn() && resource.data.uid == request.auth.uid) || isAdmin();
       }
 
@@ -131,7 +139,9 @@ service cloud.firestore {
             && request.resource.data.hints >= 0
             && request.resource.data.hints <= 99
             && request.resource.data.level is string
-            && request.resource.data.at == request.time;
+            // 寄出時間：寄出（或再寄一次）用伺服器時間；只換照片時可以保留原本的時間，動態牆的順序不變
+          && (request.resource.data.at == request.time
+            || (resource != null && request.resource.data.at == resource.data.at));
           allow update: if renameOnly(uid);
           allow delete: if isAdmin();
         }
@@ -145,7 +155,9 @@ service cloud.firestore {
             && request.resource.data.count is int
             && request.resource.data.count >= 1
             && request.resource.data.count <= 10
-            && request.resource.data.at == request.time;
+            // 寄出時間：寄出（或再寄一次）用伺服器時間；只換照片時可以保留原本的時間，動態牆的順序不變
+          && (request.resource.data.at == request.time
+            || (resource != null && request.resource.data.at == resource.data.at));
           allow update: if isMe(uid)
             && day == string(taipeiDay())
             && request.resource.data.keys().hasOnly(['name', 'avatar', 'count', 'at'])
