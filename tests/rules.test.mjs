@@ -44,6 +44,11 @@ await chk('postcard as other', setDoc(doc(b,'boards/travel/postcards/alice_1-3')
 await chk('postcard overwrite other', setDoc(doc(b,'boards/travel/postcards/alice_1-3'), {...pc, uid:'bob'}), false);
 await chk('postcard bad trip', setDoc(doc(a,'boards/travel/postcards/alice_x'), {...pc, trip:'x'}), false);
 await chk('postcard long phrase', setDoc(doc(a,'boards/travel/postcards/alice_1-4'), {...pc, trip:'1-4', phrase:'喵'.repeat(41)}), false);
+await chk('postcard ch16', setDoc(doc(a,'boards/travel/postcards/alice_16-5'), {...pc, trip:'16-5'}), true);
+await chk('postcard challenge', setDoc(doc(a,'boards/travel/postcards/alice_c9-3'), {...pc, trip:'c9-3'}), true);
+await chk('postcard ch17', setDoc(doc(a,'boards/travel/postcards/alice_17-1'), {...pc, trip:'17-1'}), false);
+await chk('postcard trip 6', setDoc(doc(a,'boards/travel/postcards/alice_1-6'), {...pc, trip:'1-6'}), false);
+await chk('postcard bad prefix', setDoc(doc(a,'boards/travel/postcards/alice_x9-3'), {...pc, trip:'x9-3'}), false);
 await chk('postcard extra', setDoc(doc(a,'boards/travel/postcards/alice_1-5'), {...pc, trip:'1-5', hack:1}), false);
 await chk('postcard bad game', setDoc(doc(a,'boards/xxx/postcards/alice_1-3'), pc), false);
 await chk('postcard client time', setDoc(doc(a,'boards/travel/postcards/alice_2-1'), {...pc, trip:'2-1', at:Timestamp.now()}), false);
