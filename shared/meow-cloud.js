@@ -393,14 +393,18 @@ const methods = {
     return { ...d, id: snap.id, cleared, at: d.at ? d.at.toMillis() : 0 };
   },
 
-  // 動態牆：最近寄出的明信片（新的在前）
-  async feed({ gameId, n }) {
+  // 動態牆：最近寄出的明信片（新的在前）。
+  // 舊版遊戲（v0.6.x）只認得 1-1～8-5；沒帶 all:true 時只回這些，避免舊版看到第 9 章以後或挑戰模式（c 開頭）的明信片
+  async feed({ gameId, n, all }) {
+    const want = Math.max(1, Math.min(n | 0, 60));
+    const legacy = (t) => /^[1-8]-[1-5]$/.test(String(t || ''));
     const snap = await getDocs(query(collection(db, 'boards', gameId, 'postcards'),
-      orderBy('at', 'desc'), limit(Math.max(1, Math.min(n | 0, 60)))));
+      orderBy('at', 'desc'), limit(all ? want : Math.min(want * 2, 120))));
     const out = [];
     snap.forEach((d) => {
       const x = d.data();
-      out.push({ ...x, id: d.id, at: x.at ? x.at.toMillis() : 0 });
+      if (!all && gameId === 'travel' && !legacy(x.trip)) return;
+      if (out.length < want) out.push({ ...x, id: d.id, at: x.at ? x.at.toMillis() : 0 });
     });
     return out;
   },

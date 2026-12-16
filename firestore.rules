@@ -7,7 +7,7 @@ rules_version = '2';
 // boards/{gameId}/progress/{uid}     ② 目前通關進度
 // boards/{gameId}/days/{day}/speed/{uid}  ① 今日關卡通關速度（day = 台灣日期 yyyymmdd）
 // boards/{gameId}/days/{day}/count/{uid}  ③ 今日通關數量
-// boards/{gameId}/postcards/{uid}_{trip}  分享的明信片（旅遊動態牆），大家都能看
+// boards/{gameId}/postcards/{uid}_{trip}  分享的明信片（旅遊動態牆），大家都能看；trip 是 1-1～16-5，挑戰模式前面加 c（例如 c9-3）
 // admins/{uid}                       管理員名單（只能在主控台手動新增）
 //
 // 「今天」一律用伺服器時間換算台灣時間（UTC+8），改手機時鐘沒有用。
@@ -110,7 +110,7 @@ service cloud.firestore {
           && (!('photo' in request.resource.data) || (request.resource.data.photo is string && request.resource.data.photo.size() <= 2000))
           && nameOk(request.resource.data)
           && request.resource.data.trip is string
-          && request.resource.data.trip.matches('[1-9]-[1-9]')
+          && request.resource.data.trip.matches('c?([1-9]|1[0-6])-[1-5]')
           && pid == request.auth.uid + '_' + request.resource.data.trip
           && request.resource.data.place is string && request.resource.data.place.size() <= 20
           && request.resource.data.img is string && request.resource.data.img.size() <= 40
